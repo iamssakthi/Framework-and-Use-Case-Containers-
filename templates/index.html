@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Waste Classifier</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Waste Classifier 🌱</h1>
+            <p>Type an item to find out how to recycle it properly.</p>
+        </header>
+
+        <main>
+            <div class="input-section">
+                <input type="text" id="itemInput" placeholder="e.g., plastic bottle, banana peel..." autocomplete="off">
+                <button id="submitBtn" onclick="classifyItem()">Classify</button>
+            </div>
+
+            <div id="loading" class="hidden">Analyzing...</div>
+
+            <div id="resultCard" class="card hidden">
+                <div class="category-badge" id="categoryBadge">Plastic</div>
+                <h2 id="itemTitle">Plastic Bottle</h2>
+                
+                <div class="ai-response">
+                    <h3>AI Guidance ✨</h3>
+                    <p id="aiText">Loading guidance...</p>
+                </div>
+            </div>
+            <div id="errorCard" class="card hidden error-card"></div>
+        </main>
+    </div>
+
+    <script>
+        async function classifyItem() {
+            const itemInput = document.getElementById('itemInput').value;
+            const resultCard = document.getElementById('resultCard');
+            const errorCard = document.getElementById('errorCard');
+            const loading = document.getElementById('loading');
+            
+            // Reset UI
+            resultCard.classList.add('hidden');
+            errorCard.classList.add('hidden');
+            
+            if (!itemInput) {
+                errorCard.innerText = "Please enter an item.";
+                errorCard.classList.remove('hidden');
+                return;
+            }
+
+            loading.classList.remove('hidden');
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ item: itemInput })
+                });
+
+                const data = await response.json();
+                loading.classList.add('hidden');
+
+                if (response.ok) {
+                    if (data.category === "unknown") {
+                        errorCard.innerText = data.guidance;
+                        errorCard.classList.remove('hidden');
+                    } else {
+                        document.getElementById('itemTitle').innerText = data.item.toUpperCase();
+                        document.getElementById('categoryBadge').innerText = data.category;
+                        // Determine badge color class based on category
+                        const badge = document.getElementById('categoryBadge');
+                        badge.className = 'category-badge ' + data.category.toLowerCase();
+                        
+                        // Render LLM markdown roughly by replacing newlines with <br>
+                        document.getElementById('aiText').innerHTML = data.guidance.replace(/\n/g, '<br>');
+                        
+                        resultCard.classList.remove('hidden');
+                    }
+                } else {
+                    errorCard.innerText = data.error || "An error occurred.";
+                    errorCard.classList.remove('hidden');
+                }
+            } catch (err) {
+                loading.classList.add('hidden');
+                errorCard.innerText = "Failed to connect to the server.";
+                errorCard.classList.remove('hidden');
+            }
+        }
+        
+        // Handle enter key
+        document.getElementById("itemInput").addEventListener("keypress", function(event) {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            document.getElementById("submitBtn").click();
+          }
+        });
+    </script>
+</body>
+</html>
